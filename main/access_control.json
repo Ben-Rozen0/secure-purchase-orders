@@ -1,0 +1,6 @@
+{
+  "supervisors": {
+    "S01": {"employee_id": "E10", "employees": ["E01", "E02"], "max_total": 1000000},
+    "S02": {"employee_id": "E02", "employees": ["E01", "E02"], "max_total": 50}
+  }
+}

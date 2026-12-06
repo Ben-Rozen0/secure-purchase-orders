@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.DS_Store
+_kit_extract/
+main/logs/*.jsonl
+main/data/accepted_orders.json
+main/*.json
+!main/access_control.json
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
