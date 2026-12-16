@@ -1,4 +1,4 @@
-import common_io as io  # noqa: F401
+import common_io as io
 import json
 import os
 from cryptography.hazmat.primitives import hashes
@@ -8,6 +8,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.exceptions import InvalidSignature, InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+# Reject code for an unknown ID, per role. Its keys are also the roles that
+# take an ID (see _key_path); purchasing has a single fixed key pair.
 _UNKNOWN_CODES = {
     "employee": "UNKNOWN_EMPLOYEE",
     "supervisor": "UNKNOWN_SUPERVISOR",
@@ -16,7 +18,7 @@ _UNKNOWN_CODES = {
 # RSA-PSS parameters
 _PSS_PADDING = padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=32)
 
-# RSA-OAEP parameters (A.5), shared by seal() and open_envelope()
+# RSA-OAEP parameters, shared by seal() and open_envelope()
 _OAEP_PADDING = padding.OAEP(mgf=padding.MGF1(hashes.SHA256()),
                              algorithm=hashes.SHA256(), label=None)
 
@@ -69,7 +71,10 @@ def _key_path(role, identifier, key_type):
 
 
 def load_public_key(role, identifier=None):
-    """Load the RSA public key for an employee/supervisor ID, or purchasing."""
+    """Load the RSA public key for an employee/supervisor ID, or purchasing.
+
+    Purchasing has a single key pair, so it takes no identifier.
+    """
     with open(_key_path(role, identifier, "public"), "rb") as handle:
         key = serialization.load_pem_public_key(handle.read())
     if not isinstance(key, rsa.RSAPublicKey):
@@ -78,7 +83,10 @@ def load_public_key(role, identifier=None):
 
 
 def load_private_key(role, identifier=None):
-    """Load the RSA private key for an employee/supervisor ID, or purchasing."""
+    """Load the RSA private key for an employee/supervisor ID, or purchasing.
+
+    Purchasing has a single key pair, so it takes no identifier.
+    """
     with open(_key_path(role, identifier, "private"), "rb") as handle:
         key = serialization.load_pem_private_key(handle.read(), password=None)
     if not isinstance(key, rsa.RSAPrivateKey):
@@ -87,12 +95,14 @@ def load_private_key(role, identifier=None):
 
 
 def sign(private_key, obj):
+    """Sign canonical_bytes(obj) with RSA-PSS and return the base64 signature."""
     canonical_data = canonical_bytes(obj)
     signature = private_key.sign(canonical_data, _PSS_PADDING, hashes.SHA256())
     return io.b64encode(signature)
 
 
 def verify(public_key, signature_b64, obj):
+    """Return True if signature_b64 is a valid RSA-PSS signature on obj, else False."""
     try:
         canonical_data = canonical_bytes(obj)  # ValueError on NaN/Infinity
         signature = io.b64decode(signature_b64)
@@ -103,6 +113,8 @@ def verify(public_key, signature_b64, obj):
 
 
 def seal(inner, recipient_public_key):
+    """Encrypt inner with a fresh AES-256-GCM key, wrap the key with RSA-OAEP,
+    and return the envelope dict (A.3)."""
     plaintext = canonical_bytes(inner)
     aes_key = AESGCM.generate_key(bit_length=256)
     aesgcm = AESGCM(aes_key)
