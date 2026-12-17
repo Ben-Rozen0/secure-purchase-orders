@@ -2,11 +2,18 @@ import argparse
 import sys
 
 import common_io as io
-import security  # noqa: F401
+import security
 
 
 def create_message(order, supervisor_id):
-    raise NotImplementedError("create_message")
+    if not isinstance(order, dict):
+        raise io.UsageError("order must be a JSON object")
+    employee_id = order.get("employee_id")
+    private_key = security.load_private_key("employee", employee_id)
+    supervisor_key = security.load_public_key("supervisor", supervisor_id)
+    signature = security.sign(private_key, order)
+    inner = {"order": order, "employee_signature": signature}
+    return security.seal(inner, supervisor_key)
 
 
 def main(argv=None):
